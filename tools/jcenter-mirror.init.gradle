@@ -1,0 +1,17 @@
+// JCenter 已关闭；Hummer 0.4.7 还有几个依赖只在 JCenter。
+// 构建脚本用本文件把缺失依赖指向阿里云 JCenter 镜像，并把 relinker 固定到本地可用的 1.4.5。
+// 只影响构建，不改变仓库里的依赖声明。
+allprojects {
+    repositories {
+        maven { url 'https://maven.aliyun.com/repository/jcenter' }
+    }
+    configurations.all {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'com.getkeepsafe.relinker' &&
+                    details.requested.name == 'relinker' &&
+                    details.requested.version == '1.4.1') {
+                details.useVersion '1.4.5'
+            }
+        }
+    }
+}

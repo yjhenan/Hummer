@@ -24,23 +24,55 @@ Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同�
 
 ## Fork 改动
 
-- **fork 的第一处改动：移除已失效的发布插件**。`com.novoda:bintray-release:0.9.2` 依赖的
-  jcenter 已关闭，导致 Gradle 在配置阶段就解析失败；本 fork 从 Android 根构建和模块中移除
-  该插件及 `upload.gradle` 的 apply，发布脚本 `upload*.gradle` 保留在仓库里，但不再参与主构建。
-  需要发布时再按当时的仓库/插件重新接。
-- **fork 的第二处改动：Android 构建排除 `hummer-demo-app`**。它的 `build.gradle` 在配置阶段
-  调用 macOS 的 `ifconfig en0` 生成 `MOCK_HOST`，Windows 上直接失败；本 fork 只构建库，不构建
-  demo，所以从 `android/settings.gradle` 移除该模块。跨平台取 IP 的问题留给上游。
-- **fork 的第三处改动：NDK 使用 r28**。`hummer-core` 原固定 NDK 21.4，编出的
-  `libc++_shared.so`/`libhummer-napi.so` 是 4 KB 对齐；改用 28.2.13676358（r28c），
-  和 OrangeLab qjs 2.1.6 自编的 16 KB `libqjs.so` 一起产出 arm64 16 KB 链路。
+- **移除已失效的发布插件**。`com.novoda:bintray-release:0.9.2` 依赖的 jcenter 已关闭，
+  从 Android 根构建和模块中移除该插件及 `upload.gradle` 的 apply；`upload*.gradle`
+  保留但不参与主构建。
+- **Android 构建排除 `hummer-demo-app`**。它的 `build.gradle` 在配置阶段调用 macOS 的
+  `ifconfig en0` 生成 `MOCK_HOST`，Windows 上直接失败；本 fork 只构建库，不构建 demo。
+- **NDK 使用 r28**。`hummer-core` 改用 `28.2.13676358`（r28c），
+  `libc++_shared.so`/`libhummer-napi.so` 与 qjs 一起产出 16 KB 链路。
+- **Yoga 3.2.1**。依赖换成 `com.facebook.yoga:yoga:3.2.1`；官方 AAR 不再带
+  `com.facebook.yoga.android.YogaLayout`，由 `android/yoga-android-shim` 补 View 壳
+  （源码来自 `facebook/yoga` `v1.19.0`，MIT）。
+- **QuickJS 2026-06-04**。`Hummer-Virtual-JS-Engine` 2.1.8 的 N-API 桥 + QuickJS
+  `3d5e064`（2026-06-04）；桥补了 `JS_UNINITIALIZED` 无异常判断和
+  `JS_SetConstructor` 返回值检查。
 
-## qjs 版本说明
+## 版本规则
 
-当前固定使用 OrangeLab `Hummer-Virtual-JS-Engine` **2.1.6** 源码自编的 16 KB `libqjs.so`。
-暂不升 2.1.8：2.1.7 起 `napi_get_reference_value` 的返回类型从 `NAPIErrorStatus` 改为
-`NAPIExceptionStatus`，`type` 枚举增加 `NAPISymbol`，Hummer 的 qjs 桥需要同步核对/修改；
-先只动“16 KB”这一个变量。等 2.1.6 的 16 KB 链路在主仓设备验证通过后，再单独评估 2.1.8。
+fork 版本是 **`0.4.7-ws.N`**：
+
+- 前半段 `0.4.7` 对应上游 `didi/Hummer` 的 tag / 版本；
+- `-ws.N` 是第 N 次 fork 发布；每次发布必须在 `CHANGELOG.md` 记：
+  上游 commit、fork 提交、包含的 QuickJS 版本/commit、Yoga 版本、构建参数。
+
+发布物（本地/内部 Maven，不推公开仓库）：
+`hummer-core`、`hummer-sdk`、`hummer-component`、`hummer`、
+`yoga-android-shim`，版本均为当前 `0.4.7-ws.N`。
+
+完整发布使用：
+
+```bash
+# Windows：在 Git Bash 里跑；需要 JDK 11、Gradle 6.7.1、NDK r28、CMake 3.22.1
+export QJS_TARBALL="D:/path/to/napi_qjs_2026.tar.gz"
+sh tools/build-hummer-aar.sh
+```
+
+脚本会检查工具链与 qjs tarball，缺哪项直接报错；输出 AAR/POM/SHA-256 到
+`dist/0.4.7-ws.N/maven/`，并写 `BUILD-INFO.txt`。没有 .ps1 版本；Windows 用 Git Bash，
+Linux/macOS 用同一脚本并改 `HOST_TAG`/路径环境变量。
+
+## 上游同步规矩
+
+- **频率**：至少每月看一次上游 `didi/Hummer`，发布前必看。
+- **只挑**：安全修复、构建/NDK/16 KB、Android 新系统兼容、与本项目直接相关的组件修复；
+  不跟 iOS/demo/文档/实验性重构。
+- **方式**：先读上游 release notes 与 diff；`git fetch upstream` 后按补丁队列逐条判断
+  “已上游 / 仍需保留 / 可删除”，使用 rebase 或 cherry-pick，不整仓 merge。
+- **记录**：每个 fork 版本在 `CHANGELOG.md` 记上游 commit、保留的补丁、删除的补丁和原因；
+  冲突以“主仓能构建、设备能跑、许可不变”为准。
+- **验证**：同步后重跑 `tools/build-hummer-aar.sh`、四 ABI `readelf`、主仓
+  `assembleDebug`/`assembleRelease` 和设备冒烟。
 
 ## 技术优势
 正如 Hummer（蜂鸟）的名字一样，具有小巧轻盈的体态，迅猛强健的翅膀，以及色彩艳丽的外表。
