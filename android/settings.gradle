@@ -1,3 +1,5 @@
 rootProject.name = "Hummer-Android"
-include ':hummer-demo-app', ':hummer-core', ':hummer-compiler', ':hummer-annotation', ':hummer-sdk', ':hummer-component', ':hummer', ':hummer-dev-tools'
+// Fork：排除 demo app。它的 build.gradle 在配置阶段调用 macOS 的 `ifconfig en0` 取 MOCK_HOST，
+// Windows 上直接失败（CreateProcess error=2）；我们只构建库，不需要 demo。跨平台问题留给上游修。
+include ':hummer-core', ':hummer-compiler', ':hummer-annotation', ':hummer-sdk', ':hummer-component', ':hummer', ':hummer-dev-tools'
 include ':hermes-debugger'

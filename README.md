@@ -28,6 +28,9 @@ Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同�
   jcenter 已关闭，导致 Gradle 在配置阶段就解析失败；本 fork 从 Android 根构建和模块中移除
   该插件及 `upload.gradle` 的 apply，发布脚本 `upload*.gradle` 保留在仓库里，但不再参与主构建。
   需要发布时再按当时的仓库/插件重新接。
+- **fork 的第二处改动：Android 构建排除 `hummer-demo-app`**。它的 `build.gradle` 在配置阶段
+  调用 macOS 的 `ifconfig en0` 生成 `MOCK_HOST`，Windows 上直接失败；本 fork 只构建库，不构建
+  demo，所以从 `android/settings.gradle` 移除该模块。跨平台取 IP 的问题留给上游。
 
 ## 技术优势
 正如 Hummer（蜂鸟）的名字一样，具有小巧轻盈的体态，迅猛强健的翅膀，以及色彩艳丽的外表。
