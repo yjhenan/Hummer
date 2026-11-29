@@ -1,6 +1,5 @@
 apply plugin: 'com.android.library'
 apply from: '../module.gradle'
-apply from: '../upload.gradle'
 
 if (project.COMPILE_JS_ENGINE == 'All') {
     apply from: 'fetch_jsc_libs.gradle'

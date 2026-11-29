@@ -22,6 +22,13 @@
 ## 简介
 Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同时支持开发 Android 和 iOS 应用。现已经支持 Vue/React/TypeScript/JavaScript 四种语法，面向大前端开发人员，总有一款适合你。
 
+## Fork 改动
+
+- **fork 的第一处改动：移除已失效的发布插件**。`com.novoda:bintray-release:0.9.2` 依赖的
+  jcenter 已关闭，导致 Gradle 在配置阶段就解析失败；本 fork 从 Android 根构建和模块中移除
+  该插件及 `upload.gradle` 的 apply，发布脚本 `upload*.gradle` 保留在仓库里，但不再参与主构建。
+  需要发布时再按当时的仓库/插件重新接。
+
 ## 技术优势
 正如 Hummer（蜂鸟）的名字一样，具有小巧轻盈的体态，迅猛强健的翅膀，以及色彩艳丽的外表。
 - **超轻量：** 小于 1M 的编译产物，能以极低的包体积成本接入到 App 中，打造极致轻量优势；

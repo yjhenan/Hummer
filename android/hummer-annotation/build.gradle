@@ -1,5 +1,4 @@
 apply plugin: 'java-library'
-apply from: 'upload.gradle'
 
 java {
     sourceCompatibility = JavaVersion.VERSION_1_8

@@ -1,6 +1,5 @@
 apply plugin: 'com.android.library'
 apply from: '../module.gradle'
-apply from: '../upload.gradle'
 
 android {
 
