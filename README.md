@@ -31,6 +31,16 @@ Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同�
 - **fork 的第二处改动：Android 构建排除 `hummer-demo-app`**。它的 `build.gradle` 在配置阶段
   调用 macOS 的 `ifconfig en0` 生成 `MOCK_HOST`，Windows 上直接失败；本 fork 只构建库，不构建
   demo，所以从 `android/settings.gradle` 移除该模块。跨平台取 IP 的问题留给上游。
+- **fork 的第三处改动：NDK 使用 r28**。`hummer-core` 原固定 NDK 21.4，编出的
+  `libc++_shared.so`/`libhummer-napi.so` 是 4 KB 对齐；改用 28.2.13676358（r28c），
+  和 OrangeLab qjs 2.1.6 自编的 16 KB `libqjs.so` 一起产出 arm64 16 KB 链路。
+
+## qjs 版本说明
+
+当前固定使用 OrangeLab `Hummer-Virtual-JS-Engine` **2.1.6** 源码自编的 16 KB `libqjs.so`。
+暂不升 2.1.8：2.1.7 起 `napi_get_reference_value` 的返回类型从 `NAPIErrorStatus` 改为
+`NAPIExceptionStatus`，`type` 枚举增加 `NAPISymbol`，Hummer 的 qjs 桥需要同步核对/修改；
+先只动“16 KB”这一个变量。等 2.1.6 的 16 KB 链路在主仓设备验证通过后，再单独评估 2.1.8。
 
 ## 技术优势
 正如 Hummer（蜂鸟）的名字一样，具有小巧轻盈的体态，迅猛强健的翅膀，以及色彩艳丽的外表。
