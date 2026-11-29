@@ -39,10 +39,8 @@ dependencies {
     api project(":hummer-core")
     annotationProcessor project(":hummer-compiler")
 
-    // Yoga
-    api ('com.facebook.yoga.android:yoga-layout:1.19.0') {
-        exclude(group: 'com.facebook.yoga', module: 'proguard-annotations')
-    }
+    // Yoga 3.2.1：官方 AAR + 本地 YogaLayout shim（官方 AAR 不再带 android 包）
+    api project(':yoga-android-shim')
     implementation 'com.facebook.soloader:soloader:0.10.1'
 
     // relinker

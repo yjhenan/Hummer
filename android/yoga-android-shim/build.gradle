@@ -1,0 +1,6 @@
+apply plugin: 'com.android.library'
+apply from: '../module.gradle'
+
+dependencies {
+    api 'com.facebook.yoga:yoga:3.2.1'
+}
