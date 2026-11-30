@@ -1,22 +1,48 @@
 # Changelog
 
-## 0.4.7-ws.2（2026-11-30）
+## 版本一览
+
+| 版本 | tag | 一行改动 | 提交 |
+| --- | --- | --- | --- |
+| `0.4.7-ws.1` | `0.4.7-ws.1` | fork 构建入口与版本规则；QuickJS 2026-06-04、Yoga 3.2.1 落地 | `bd8e344f` |
+| `0.4.7-ws.2` | `0.4.7-ws.2` | `Image.tint` 下沉到 Hummer，普通与圆角路径同时生效 | `facdb5b0` |
+| `0.4.7-ws.3` | `0.4.7-ws.3` | `HummerContext` 增加资源根/基路径 API，页面相对图片有正式入口 | `c0bfadc7` |
+| `0.4.7-ws.4` | `0.4.7-ws.4` | 默认 HTTP 适配器改用正常 TLS 校验，删除 accept-all | `cdb2181e` |
+
+长期发布分支为 `ws`；`t53/*` 是历史分支，已归档，内容都在 `ws`。
+
+## 0.4.7-ws.4（2026-11-30，tag `0.4.7-ws.4`）
 
 - 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
-- fork 提交：本提交（Image.tint 下沉；哈希见 `git log`）。
-- QuickJS：同 ws.1，2026-06-04（`3d5e064`）+ OrangeLab 2.1.8 桥。
-- Yoga：同 ws.1，`com.facebook.yoga:yoga:3.2.1` + `yoga-android-shim`。
+- fork 提交：`cdb2181e`。
+- 改动：`DefaultHttpAdapter` 去掉
+  `FakeX509TrustManager.allowAllSSL()`，改用 OkHttp 默认 TLS（校验证书链与主机名）；
+  删除 `FakeX509TrustManager`。
+- QuickJS / Yoga：同 ws.1；发布物版本均为 `0.4.7-ws.4`。
+
+## 0.4.7-ws.3（2026-11-30，tag `0.4.7-ws.3`）
+
+- 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
+- fork 提交：`c0bfadc7`。
+- 改动：`HummerContext` 增加资源根/基路径 API；`ImageRenderUtil`、`YogaDrawableUtil`、
+  `CanvasView` 的本地图片解析走同一基路径，宿主不再靠改 `jsSourcePath` 猜目录。
+- QuickJS / Yoga：同 ws.1；发布物版本均为 `0.4.7-ws.3`。
+
+## 0.4.7-ws.2（2026-11-30，tag `0.4.7-ws.2`）
+
+- 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
+- fork 提交：`facdb5b0`。
 - 改动：`RoundedImageView` 增加 `setTintColor`/`clearTint`，同时设置
   `ImageView.colorFilter` 与圆角/圆形路径的 `mBitmapPaint.colorFilter`；
-  `Image` 支持 `tint` 属性与 `style = { tint }`；宿主删除 `PageImageTint` 反射。
-- 发布物：`hummer-core`、`hummer-sdk`、`hummer-component`、`hummer`、
-  `yoga-android-shim`，版本均为 `0.4.7-ws.2`。
+  `Image` 支持 `tint` 属性与 `style = { tint }`。
+- QuickJS / Yoga：同 ws.1；发布物版本均为 `0.4.7-ws.2`。
 
-## 0.4.7-ws.1（2026-11-30）
+## 0.4.7-ws.1（2026-11-30，tag `0.4.7-ws.1`）
 
 - 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
-- fork 提交：`efeb01d5`、`b6c23c39`、`ad654d51`、`01eafff8`、`44ce7f59`
-  （按本 CHANGELOG 生成时的分支历史记录；每个提交的说明见 `git log`）。
+- fork 提交：`bd8e344f`（构建入口与版本规则）、`44ce7f59`（Yoga 3.2.1）、
+  `01eafff8`（qjs 2.1.8 暂缓说明）、`ad654d51`（NDK r28）、
+  `b6c23c39`（排除 demo）、`efeb01d5`（移除 bintray）。
 - QuickJS：`Hummer-Virtual-JS-Engine` 2.1.8 的 N-API 桥 + QuickJS 2026-06-04
   （commit `3d5e064e9dd67c70f7962836505a7fa067bf0a4e`）；四 ABI `libqjs.so` 由
   `tools/build-qjs-cli.sh` 构建，arm64/x86_64 16 KB。
