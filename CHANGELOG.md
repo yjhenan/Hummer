@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.7-ws.2（2026-11-30）
+
+- 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
+- fork 提交：本提交（Image.tint 下沉；哈希见 `git log`）。
+- QuickJS：同 ws.1，2026-06-04（`3d5e064`）+ OrangeLab 2.1.8 桥。
+- Yoga：同 ws.1，`com.facebook.yoga:yoga:3.2.1` + `yoga-android-shim`。
+- 改动：`RoundedImageView` 增加 `setTintColor`/`clearTint`，同时设置
+  `ImageView.colorFilter` 与圆角/圆形路径的 `mBitmapPaint.colorFilter`；
+  `Image` 支持 `tint` 属性与 `style = { tint }`；宿主删除 `PageImageTint` 反射。
+- 发布物：`hummer-core`、`hummer-sdk`、`hummer-component`、`hummer`、
+  `yoga-android-shim`，版本均为 `0.4.7-ws.2`。
+
 ## 0.4.7-ws.1（2026-11-30）
 
 - 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。

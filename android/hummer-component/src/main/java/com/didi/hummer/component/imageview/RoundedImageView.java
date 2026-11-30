@@ -10,6 +10,8 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PathEffect;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
@@ -18,6 +20,7 @@ import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatImageView;
@@ -87,6 +90,23 @@ public class RoundedImageView extends AppCompatImageView {
             setup();
             mSetupPending = false;
         }
+    }
+
+    /**
+     * tint 走 ImageView.colorFilter 与圆角/圆形路径的 mBitmapPaint.colorFilter。
+     * 后一条路径直接用 BitmapShader 画，ImageView 的 colorFilter 管不到，所以必须同时设置。
+     */
+    public void setTintColor(@ColorInt int color) {
+        PorterDuffColorFilter filter = new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN);
+        setColorFilter(filter);
+        mBitmapPaint.setColorFilter(filter);
+        invalidate();
+    }
+
+    public void clearTint() {
+        clearColorFilter();
+        mBitmapPaint.setColorFilter(null);
+        invalidate();
     }
 
     @Override

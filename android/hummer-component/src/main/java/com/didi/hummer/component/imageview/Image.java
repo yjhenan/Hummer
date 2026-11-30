@@ -22,7 +22,10 @@ import com.didi.hummer.render.style.HummerStyleUtils;
 import com.facebook.yoga.YogaUnit;
 
 import java.io.Serializable;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Component("Image")
 public class Image extends HMBase<RoundedImageView> {
@@ -143,9 +146,47 @@ public class Image extends HMBase<RoundedImageView> {
 
     @Override
     public void setStyle(Map<String, Object> style) {
-        super.setStyle(style);
-        processWidthAndHeightStyleIfNeed(style);
+        Map<String, Object> rest = style;
+        boolean hasTint = style != null && style.containsKey("tint");
+        if (hasTint) {
+            rest = new LinkedHashMap<>(style);
+            rest.remove("tint");
+        }
+        super.setStyle(rest);
+        if (hasTint) {
+            applyTint(style.get("tint"));
+        }
+        processWidthAndHeightStyleIfNeed(rest != null ? rest : new HashMap<>());
     }
+
+    /** 作者可直接 `image.tint = '#RRGGBB'`；`style = { tint: ... }` 走 setStyle(Map)。 */
+    @JsAttribute("tint")
+    public void setTint(String tint) {
+        applyTint(tint);
+    }
+
+    private void applyTint(Object value) {
+        Integer color = null;
+        if (value instanceof Number) {
+            color = ((Number) value).intValue();
+        } else if (value instanceof String) {
+            String text = (String) value;
+            if (TINT_PATTERN.matcher(text).matches()) {
+                try {
+                    color = Color.parseColor(text);
+                } catch (IllegalArgumentException ignored) {
+                    // 非法颜色按“无 tint”处理，和旧宿主行为一致。
+                }
+            }
+        }
+        if (color == null) {
+            getView().clearTint();
+        } else {
+            getView().setTintColor(color);
+        }
+    }
+
+    private static final Pattern TINT_PATTERN = Pattern.compile("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
 
     /**
      * 普通图片
@@ -311,6 +352,7 @@ public class Image extends HMBase<RoundedImageView> {
     @Override
     public void resetStyle() {
         super.resetStyle();
+        getView().clearTint();
         setContentMode("origin");
         setBorderWidth(0);
         setBorderColor(Color.TRANSPARENT);
@@ -319,6 +361,10 @@ public class Image extends HMBase<RoundedImageView> {
 
     @Override
     public boolean setStyle(String key, Object value) {
+        if ("tint".equals(key)) {
+            applyTint(value);
+            return true;
+        }
         switch (key) {
             case HummerStyleUtils.Hummer.RESIZE:
                 setContentMode(String.valueOf(value));
