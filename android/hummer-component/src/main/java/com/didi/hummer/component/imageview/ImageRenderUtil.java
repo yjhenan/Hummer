@@ -65,8 +65,8 @@ public class ImageRenderUtil {
             }
         } else if (isLocalRelativeImage(imageSrc)) {
             // 相对路径图片
-            int jsSourceType = JsSourceUtil.getJsSourceType(context.getJsSourcePath());
-            imageSrc = JsSourceUtil.getRealResourcePath(imageSrc, context.getJsSourcePath());
+            int jsSourceType = JsSourceUtil.getJsSourceType(context.getResourceBase());
+            imageSrc = JsSourceUtil.getRealResourcePath(imageSrc, context.getResourceBase());
             switch (jsSourceType) {
                 case JsSourceUtil.JS_SOURCE_TYPE_ASSETS:
                     if (isGif) {

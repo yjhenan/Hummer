@@ -84,6 +84,12 @@ public class HummerContext extends ContextWrapper {
     protected String jsSourcePath = "";
 
     /**
+     * 作者项目资源根（可选）。设置后，Image/Canvas 等的 `./xxx` 相对路径优先按这个根解析，
+     * 不再借用 jsSourcePath。宿主负责把根限制在作品目录内，加载器仍做越界/类型/大小校验。
+     */
+    protected String resourceRoot = "";
+
+    /**
      * 页面URL（即页面跳转时的URL，相对URL会被转成真实URL）
      *
      * 有以下两种URL类型：
@@ -325,6 +331,19 @@ public class HummerContext extends ContextWrapper {
 
     public void setJsSourcePath(String jsSourcePath) {
         this.jsSourcePath = jsSourcePath;
+    }
+
+    public String getResourceRoot() {
+        return resourceRoot;
+    }
+
+    public void setResourceRoot(String resourceRoot) {
+        this.resourceRoot = resourceRoot;
+    }
+
+    /** 相对图片路径的基路径：优先资源根，没有时退回 jsSourcePath。 */
+    public String getResourceBase() {
+        return TextUtils.isEmpty(resourceRoot) ? jsSourcePath : resourceRoot;
     }
 
     public String getPageUrl() {

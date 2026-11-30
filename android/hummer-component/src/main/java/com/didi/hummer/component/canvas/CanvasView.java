@@ -59,8 +59,8 @@ public class CanvasView extends HMBase<CanvasDrawHelperView> {
                 loadImageWithGlide((String) bitmap, x, y, dWidth, dHeight);
             } else if (isLocalRelativeImage((String) bitmap)) {
                 String imageSrc = (String) bitmap;
-                int jsSourceType = JsSourceUtil.getJsSourceType(context.getJsSourcePath());
-                imageSrc = JsSourceUtil.getRealResourcePath(imageSrc, context.getJsSourcePath());
+                int jsSourceType = JsSourceUtil.getJsSourceType(context.getResourceBase());
+                imageSrc = JsSourceUtil.getRealResourcePath(imageSrc, context.getResourceBase());
                 switch (jsSourceType) {
                     case JsSourceUtil.JS_SOURCE_TYPE_ASSETS:
                         imageSrc = "file:///android_asset/" + imageSrc;
