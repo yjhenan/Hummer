@@ -65,9 +65,8 @@ public class DefaultHttpAdapter implements IHttpAdapter {
     private OkHttpClient httpClient;
 
     public DefaultHttpAdapter() {
-        httpClient = new OkHttpClient.Builder()
-                .sslSocketFactory(FakeX509TrustManager.allowAllSSL(), new FakeX509TrustManager())
-                .build();
+        // 使用平台默认 TLS：校验证书链与主机名。不要再换成接受任意证书的 TrustManager。
+        httpClient = new OkHttpClient.Builder().build();
     }
 
     @Override
