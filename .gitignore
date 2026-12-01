@@ -43,3 +43,8 @@ libjsc.a
 libquickjs.a
 napi_ios.tar.gz
 
+
+# fork 本地构建产物（不进仓库）
+/tools/.tooling/
+/.tooling/
+/dist/
