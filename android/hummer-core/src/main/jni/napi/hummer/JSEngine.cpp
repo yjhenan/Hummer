@@ -4,6 +4,9 @@
 
 #include <jni.h>
 #include <js_native_api.h>
+#include <cstdint>
+#include <mutex>
+#include <set>
 #include "HummerJNI.h"
 #include "JSUtils.h"
 #include "JSException.h"
@@ -40,11 +43,24 @@ static NAPIValue invoke(NAPIEnv globalEnv, NAPICallbackInfo info) {
 thread_local NAPIRuntime runtime;
 thread_local int ctxCount = 0;
 
+// 当前仍然有效的 runtime 句柄集合。
+//
+// runtime 属于执行线程（thread_local），在最后一个上下文销毁（ctxCount 归零）时由
+// NAPIFreeRuntime 释放，之后宿主手里的句柄就失效了。看门狗线程拿不到 thread_local
+// 的 runtime，只能先由 JS 线程通过 runtimeHandle() 取到句柄；为避免它在 runtime 释放后
+// 误用（跨线程访问已释放内存），requestInterrupt/clearInterrupt 都在锁内确认句柄仍在
+// 集合里才调用，且释放时先从集合摘除再 free，调用期间持锁保证不会和释放并发。
+static std::mutex runtimeHandlesMutex;
+static std::set<NAPIRuntime> runtimeHandles;
+
 extern "C"
 JNIEXPORT jlong JNICALL
 Java_com_didi_hummer_core_engine_napi_jni_JSEngine_createJSContext(JNIEnv *env, jclass clazz) {
     if (ctxCount == 0) {
-        NAPICreateRuntime(&runtime);
+        if (NAPICreateRuntime(&runtime) == NAPIErrorOK) {
+            std::lock_guard<std::mutex> lock(runtimeHandlesMutex);
+            runtimeHandles.insert(runtime);
+        }
     }
     NAPIEnv globalEnv;
     NAPICreateEnv(&globalEnv, runtime);
@@ -82,7 +98,15 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_destroyJSContext(JNIEnv *env,
     if (ctxCount > 0) {
         ctxCount--;
         if (ctxCount == 0) {
+            // 先摘除句柄再释放：并发的 requestInterrupt/clearInterrupt 要么在释放前
+            // 完成调用，要么看到句柄已失效而直接返回。
+            {
+                std::lock_guard<std::mutex> lock(runtimeHandlesMutex);
+                runtimeHandles.erase(runtime);
+            }
             NAPIFreeRuntime(runtime);
+            // 置空，runtimeHandle() 之后返回 0
+            runtime = nullptr;
         }
     }
 }
@@ -368,4 +392,79 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_unprotect(JNIEnv *env, jclass
     }
     auto valueRef = JSUtils::toJsValueRef(js_value);
     napi_reference_unref(globalEnv, valueRef, nullptr);
+}
+
+// 以下五个是 T58 新增的中断与内存上限接口，用于宿主的看门狗：
+// - runtimeHandle/setMemoryLimit/queryAndClearMemoryLimitExceeded 必须在 JS 线程调用
+//   （runtime 是 thread_local，且 QuickJS 的 runtime 不做跨线程同步）；
+// - requestInterrupt/clearInterrupt 可从任意线程调用，句柄 0 或已失效时什么都不做。
+
+extern "C"
+JNIEXPORT jlong JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_runtimeHandle(JNIEnv *env, jclass clazz) {
+    // 只能在 JS 线程调用；没有 runtime 时返回 0
+    return reinterpret_cast<jlong>(runtime);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_requestInterrupt(JNIEnv *env, jclass clazz, jlong handle) {
+    if (handle == 0) {
+        return;
+    }
+    auto target = reinterpret_cast<NAPIRuntime>(handle);
+    // 持锁调用：保证 runtime 不会在调用中途被释放
+    std::lock_guard<std::mutex> lock(runtimeHandlesMutex);
+    if (runtimeHandles.find(target) == runtimeHandles.end()) {
+        // runtime 已释放，句柄失效；宿主晚到的中断请求直接丢弃
+        LOGD("requestInterrupt: stale runtime handle");
+        return;
+    }
+    NAPIRequestInterrupt(target);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_clearInterrupt(JNIEnv *env, jclass clazz, jlong handle) {
+    if (handle == 0) {
+        return;
+    }
+    auto target = reinterpret_cast<NAPIRuntime>(handle);
+    std::lock_guard<std::mutex> lock(runtimeHandlesMutex);
+    if (runtimeHandles.find(target) == runtimeHandles.end()) {
+        LOGD("clearInterrupt: stale runtime handle");
+        return;
+    }
+    NAPIClearInterrupt(target);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_setMemoryLimit(JNIEnv *env, jclass clazz, jlong bytes) {
+    // 只能在 JS 线程调用，作用于当前线程的 runtime（一个进程内所有上下文共用）
+    if (runtime == nullptr) {
+        return;
+    }
+    // 负数表示不限制。32 位 ABI 上 size_t 只有 32 位，bytes 超出 SIZE_MAX 时
+    // 按 SIZE_MAX 处理（QuickJS 视作不限制），不截断成一个意外的小额度。
+    size_t limit = static_cast<size_t>(-1);
+    if (bytes >= 0) {
+        unsigned long long requested = static_cast<unsigned long long>(bytes);
+        limit = requested > static_cast<unsigned long long>(SIZE_MAX)
+                        ? static_cast<size_t>(-1)
+                        : static_cast<size_t>(requested);
+    }
+    NAPISetRuntimeMemoryLimit(runtime, limit);
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_queryAndClearMemoryLimitExceeded(JNIEnv *env, jclass clazz) {
+    // 只能在 JS 线程调用。返回 true 表示自上次查询以来触发过内存上限，并把标志清零。
+    if (runtime == nullptr) {
+        return JNI_FALSE;
+    }
+    bool exceeded = false;
+    NAPIQueryAndClearMemoryLimitExceeded(runtime, &exceeded);
+    return exceeded ? JNI_TRUE : JNI_FALSE;
 }

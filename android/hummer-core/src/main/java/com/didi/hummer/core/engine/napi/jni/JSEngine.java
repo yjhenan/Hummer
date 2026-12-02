@@ -96,4 +96,37 @@ public class JSEngine {
     public static native boolean isJSValueEqual(long jsContext, long jsValueLeft, long jsValueRight);
     public static native void protect(long jsContext, long jsValue);
     public static native void unprotect(long jsContext, long jsValue);
+
+    /**
+     * 返回当前线程 runtime 的句柄，没有 runtime 时返回 0。
+     * <p>
+     * runtime 是线程私有的，必须在 JS 线程上调用。看门狗等其他线程应先在 JS 线程取句柄，
+     * 再把句柄交给看门狗线程使用。runtime 在最后一个上下文销毁时释放，释放后句柄失效，
+     * 宿主不得继续使用；失效句柄传给 {@link #requestInterrupt(long)} 等接口会被忽略。
+     */
+    public static native long runtimeHandle();
+
+    /**
+     * 请求中断该 runtime 上当前正在执行的那一次 JS 执行。可从任意线程调用；
+     * 句柄为 0 或 runtime 已释放时什么都不做。
+     */
+    public static native void requestInterrupt(long handle);
+
+    /**
+     * 清除尚未被消费的中断请求。可从任意线程调用；句柄为 0 或 runtime 已释放时什么都不做。
+     * 宿主应在每次执行开始前调用，避免两次执行之间遗留的请求打断这一次无关的执行。
+     */
+    public static native void clearInterrupt(long handle);
+
+    /**
+     * 设置当前线程 runtime 的内存上限（字节）。负数表示不限制。必须在 JS 线程调用。
+     * 一个进程内所有上下文共用一个 runtime，额度按进程统计。
+     */
+    public static native void setMemoryLimit(long bytes);
+
+    /**
+     * 查询并清除“自上次查询以来是否触发过内存上限”的标志。必须在 JS 线程调用。
+     * out of memory 可能被作者 try/catch 接住，宿主应以此标志判断是否真的触发过上限。
+     */
+    public static native boolean queryAndClearMemoryLimitExceeded();
 }

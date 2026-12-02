@@ -15,13 +15,18 @@ def downloadFile = { URL url, File dest ->
 }
 
 task downloadLibs() {
-    inputs.property('url', fetch_url)
+    inputs.property('url', fetch_url.toString())
+    // 本地 file URL（fork 自编的压缩包）把源文件当输入：源文件一更新，缓存就重新取，
+    // 避免继续用上一次构建留下的旧 libqjs.so 与头文件。远端 URL 仍维持“缓存存在即不重复下载”。
+    if (fetch_url.protocol == 'file') {
+        inputs.file(new File(fetch_url.toURI()))
+    }
     outputs.file(zip_file)
     outputs.upToDateWhen {
         zip_file.exists()
     }
     doFirst {
-        if (!zip_file.exists()) {
+        if (fetch_url.protocol == 'file' || !zip_file.exists()) {
             downloadFile(fetch_url, zip_file)
         }
     }

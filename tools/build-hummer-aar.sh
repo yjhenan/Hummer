@@ -6,12 +6,12 @@
 # Required:
 #   QJS_TARBALL  path to napi_qjs_2026.tar.gz (four ABI libqjs.so + include/napi)
 # Optional:
-#   VERSION (default 0.4.7-ws.1), JDK_HOME, GRADLE_BIN, GRADLE_USER_HOME,
+#   VERSION (default 0.4.7-ws.5), JDK_HOME, GRADLE_BIN, GRADLE_USER_HOME,
 #   SDK, NDK, CMAKE_HOME, QJS_TARBALL_SHA256, QJS_REPO, CLEAN=1
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-VERSION=${VERSION:-0.4.7-ws.1}
+VERSION=${VERSION:-0.4.7-ws.5}
 SDK=${SDK:-"D:/Program Files/Android/sdk"}
 NDK=${NDK:-"$SDK/ndk/28.2.13676358"}
 CMAKE_HOME=${CMAKE_HOME:-"$SDK/cmake/3.22.1"}
@@ -20,7 +20,7 @@ GRADLE_BIN=${GRADLE_BIN:-"D:/Program Files/Android/.gradle/distributions/gradle-
 GRADLE_USER_HOME=${GRADLE_USER_HOME:-"D:/Program Files/Android/gradle-home"}
 QJS_COMMIT="3d5e064e9dd67c70f7962836505a7fa067bf0a4e"
 QJS_VERSION="2026-06-04"
-QJS_TARBALL_SHA256=${QJS_TARBALL_SHA256:-"ccbc9e3760de0fb3062085b9ba8aa89878d518a04d8d344c22ccb2b5590d6fd5"}
+QJS_TARBALL_SHA256=${QJS_TARBALL_SHA256:-"4a62b82aa380e9796f723f8ac0612bcddb4e1a2a9b3cd11e216a154a84424bb6"}
 DIST="$ROOT/dist/$VERSION"
 MAVEN="$DIST/maven"
 
