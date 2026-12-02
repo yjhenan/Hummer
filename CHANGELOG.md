@@ -8,8 +8,27 @@
 | `0.4.7-ws.2` | `0.4.7-ws.2` | `Image.tint` 下沉到 Hummer，普通与圆角路径同时生效 | `facdb5b0` |
 | `0.4.7-ws.3` | `0.4.7-ws.3` | `HummerContext` 增加资源根/基路径 API，页面相对图片有正式入口 | `c0bfadc7` |
 | `0.4.7-ws.4` | `0.4.7-ws.4` | 默认 HTTP 适配器改用正常 TLS 校验，删除 accept-all | `cdb2181e` |
+| `0.4.7-ws.5` | `0.4.7-ws.5` | JNI 暴露引擎中断与内存上限接口 | `de1292c0` |
 
 长期发布分支为 `ws`；`t53/*` 是历史分支，已归档，内容都在 `ws`。
+
+## 0.4.7-ws.5（2026-12-02，tag `0.4.7-ws.5`）
+
+- 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
+- fork 提交：`de1292c0`。
+- 改动：`JSEngine.cpp` / `JSEngine.java` 暴露 T58 的中断与内存上限接口：
+  `runtimeHandle()`（JS 线程取当前 runtime 句柄）、`requestInterrupt(long)` /
+  `clearInterrupt(long)`（任意线程）、`setMemoryLimit(long)`（JS 线程，负数或超出
+  `size_t` 表示不限制）、`queryAndClearMemoryLimitExceeded()`（JS 线程）。
+  JNI 维护有效 runtime 句柄集合，`ctxCount` 归零时先摘除句柄再释放 runtime，
+  晚到的请求直接丢弃。
+- QuickJS：OrangeLab 2.1.8 桥 + QuickJS 2026-06-04（`3d5e064`）；`libqjs.so`
+  新增 `NAPISetRuntimeMemoryLimit`、`NAPIRequestInterrupt`、`NAPIClearInterrupt`、
+  `NAPIQueryAndClearMemoryLimitExceeded`，四 ABI 共导出 60 个 `NAPI*`/`napi_*`，
+  无 `JS_*`；压缩包 SHA256 `4a62b82a…`。
+- 构建：`fetch_napi_qjs_libs.gradle` 对本地 file URL 把源压缩包作为输入，
+  源包更新后不再复用旧缓存；JDK 11 / Gradle 6.7.1 / AGP 4.2.2 / NDK 28.2 /
+  CMake 3.22.1。
 
 ## 0.4.7-ws.4（2026-11-30，tag `0.4.7-ws.4`）
 

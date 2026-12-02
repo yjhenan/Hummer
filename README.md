@@ -26,7 +26,7 @@ Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同�
 
 - `ws`：唯一长期发布分支，后续 fork 发布都推这里。
 - `t53/*`：历史分支，已归档，内容都在 `ws`；保留只为追溯，不再更新。
-- 版本 tag：`0.4.7-ws.1`、`0.4.7-ws.2`、`0.4.7-ws.3`、`0.4.7-ws.4` 分别对应四个发布提交。
+- 版本 tag：`0.4.7-ws.1`、`0.4.7-ws.2`、`0.4.7-ws.3`、`0.4.7-ws.4`、`0.4.7-ws.5` 分别对应五个发布提交。
 
 ## Fork 改动
 
@@ -43,6 +43,10 @@ Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同�
 - **QuickJS 2026-06-04**。`Hummer-Virtual-JS-Engine` 2.1.8 的 N-API 桥 + QuickJS
   `3d5e064`（2026-06-04）；桥补了 `JS_UNINITIALIZED` 无异常判断和
   `JS_SetConstructor` 返回值检查。
+- **中断与内存上限接口**。`JSEngine` 暴露 `runtimeHandle`、`requestInterrupt`、
+  `clearInterrupt`、`setMemoryLimit`、`queryAndClearMemoryLimitExceeded`，
+  宿主可在看门狗里先请求中断、再以杀进程兜底；JNI 维护有效 runtime 句柄集合，
+  释放后晚到的请求直接丢弃。
 
 ## 版本规则
 
