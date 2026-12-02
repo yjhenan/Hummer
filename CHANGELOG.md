@@ -9,8 +9,22 @@
 | `0.4.7-ws.3` | `0.4.7-ws.3` | `HummerContext` 增加资源根/基路径 API，页面相对图片有正式入口 | `c0bfadc7` |
 | `0.4.7-ws.4` | `0.4.7-ws.4` | 默认 HTTP 适配器改用正常 TLS 校验，删除 accept-all | `cdb2181e` |
 | `0.4.7-ws.5` | `0.4.7-ws.5` | JNI 暴露引擎中断与内存上限接口 | `de1292c0` |
+| `0.4.7-ws.6` | `0.4.7-ws.6` | QuickJS 中断快路径：请求在下一个检查点生效 | 见下 |
 
 长期发布分支为 `ws`；`t53/*` 是历史分支，已归档，内容都在 `ws`。
+
+## 0.4.7-ws.6（2026-12-03，tag `0.4.7-ws.6`）
+
+- 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
+- 改动：只换 QuickJS 压缩包，Java/JNI 接口不变。QuickJS fork 在 `JSRuntime`
+  增加中断请求标志，`js_poll_interrupts` 每次检查先做一次 relaxed 原子读；
+  `NAPIRequestInterrupt` 同时置位该标志，`NAPIClearInterrupt` 与中断回调清除。
+  每轮检查点少、轮内长时间停在原生内建（如大数组 `fill`）的脚本，不再等
+  `interrupt_counter` 的 10000 次轮询，请求在下一个检查点就停。
+- QuickJS：OrangeLab 2.1.8 桥 + QuickJS 2026-06-04（`3d5e064`）加上述 fork 补丁
+  （`hummer-virtual-js-engine` 分支 `t58/interrupt` 的 `patches/quickjs/`，子模块仍是上游 `3d5e064`）；四 ABI 仍导出 60 个
+  `NAPI*`/`napi_*`，无 `JS_*`；压缩包 SHA256 `789bdcc3…`。
+- 构建参数：JDK 11 / Gradle 6.7.1 / AGP 4.2.2 / NDK 28.2 / CMake 3.22.1。
 
 ## 0.4.7-ws.5（2026-12-02，tag `0.4.7-ws.5`）
 
