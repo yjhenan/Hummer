@@ -37,6 +37,9 @@ dependencies {
 
     // Lottie
     implementation 'com.airbnb.android:lottie:3.4.0'
+
+    // 组件级的纯 Java 单元测试（不需要设备）；行高换算在 Text 里。
+    testImplementation 'junit:junit:4.13.2'
 }
 
 uploadArchives.dependsOn(':hummer-sdk:uploadArchives')

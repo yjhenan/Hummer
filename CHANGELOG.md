@@ -10,8 +10,23 @@
 | `0.4.7-ws.4` | `0.4.7-ws.4` | 默认 HTTP 适配器改用正常 TLS 校验，删除 accept-all | `cdb2181e` |
 | `0.4.7-ws.5` | `0.4.7-ws.5` | JNI 暴露引擎中断与内存上限接口 | `de1292c0` |
 | `0.4.7-ws.6` | `0.4.7-ws.6` | QuickJS 中断快路径：请求在下一个检查点生效 | 见下 |
+| `0.4.7-ws.7` | `0.4.7-ws.7` | Text 增加 `lineHeight`（相邻两行基线的距离），字号变化后保持 | 见下 |
 
 长期发布分支为 `ws`；`t53/*` 是历史分支，已归档，内容都在 `ws`。
+
+## 0.4.7-ws.7（2026-12-05，tag `0.4.7-ws.7`）
+
+- 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
+- 改动：`Text` 增加样式 `lineHeight`（`@JsAttribute` 与 `setStyle` 两处）。取值是数字，
+  单位与 `fontSize` 相同（样式里的数字按 dp→px 转换），语义是相邻两行基线的距离。
+  Android 9（API 28）及以上调用 `TextView.setLineHeight(px)`；Android 8 用
+  `setLineSpacing(行高 − 字体高度, 1f)` 补差值（与 `setLineHeight` 内部相同）。
+  字号变化后按记下的行高重新设置（先设行高再改字号、反过来，结果一致）。
+  `lineSpacingMulti` 仍按倍数；写了它之后不再按 `lineHeight` 覆盖。`letterSpacing`
+  保持不变，单位是 em（`TextView.setLetterSpacing` 的语义）。
+- 测试：`hummer-component` 增加 JVM 单元测试 `TextLineHeightTest`（差值换算），
+  组件没有现成的设备测试入口；真实绘制由宿主的页面设备验收覆盖。
+- Java/JNI/QuickJS 不变，发布物版本均为 `0.4.7-ws.7`。
 
 ## 0.4.7-ws.6（2026-12-03，tag `0.4.7-ws.6`）
 

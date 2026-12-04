@@ -152,6 +152,8 @@ public class HummerStyleUtils {
         public static final String TEXT_LINE_CLAMP = "textLineClamp";
         public static final String LETTER_SPACING = "letterSpacing";
         public static final String LINE_SPACING_MULTI = "lineSpacingMulti";
+        // 行高（相邻两行基线的距离），与 Web 的 lineHeight 同义；数值和其他长度样式一样按 dp→px 转换。
+        public static final String LINE_HEIGHT = "lineHeight";
 
         // Input/TextArea
         public static final String TYPE = "type";

@@ -34,6 +34,8 @@ public class Text extends HMBase<TextView> {
     private Typeface orgTypeface;
     private String fontWeight;
     private String fontStyle;
+    // 作者显式写的行高（px，相邻两行基线的距离）；-1 表示没写。字号变化后要按它重新设置（T20 增补，ADR-0017）。
+    private int lineHeightPx = -1;
 
     // x轴定位
     private int xGravity = 0;
@@ -164,6 +166,8 @@ public class Text extends HMBase<TextView> {
     @JsAttribute("fontSize")
     public void setFontSize(float fontSize) {
         getView().setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize);
+        // 字号变了，作者写的行高要保持：先设行高再改字号、反过来，结果都一样（ADR-0017 增补）。
+        applyLineHeight();
         requestLayout();
     }
 
@@ -302,8 +306,42 @@ public class Text extends HMBase<TextView> {
 
     @JsAttribute("lineSpacingMulti")
     public void setLineSpacingMulti(float lineSpacingMulti) {
+        // 作者改用倍数行距；字号变化时不再按 lineHeight 覆盖它。
+        lineHeightPx = -1;
         getView().setLineSpacing(0, lineSpacingMulti);
         requestLayout();
+    }
+
+    /**
+     * 行高（px）：相邻两行基线的距离，与 Web 的 lineHeight 同义（单位与 fontSize 相同，作者写数字时由样式转换 dp→px）。
+     * Android 9（API 28）起直接用 TextView.setLineHeight；Android 8 用 setLineSpacing 补上“行高 − 字体高度”的差值，
+     * 与 setLineHeight 内部算法相同。行高会记住，字号变化后重新设置。
+     */
+    @JsAttribute("lineHeight")
+    public void setLineHeight(float lineHeight) {
+        lineHeightPx = Math.round(lineHeight);
+        applyLineHeight();
+    }
+
+    private void applyLineHeight() {
+        if (lineHeightPx < 0) {
+            return;
+        }
+        int fontHeight = getView().getPaint().getFontMetricsInt(null);
+        if (lineHeightPx == fontHeight) {
+            // setLineHeight 在“行高正好等于字体高度”时不清掉之前的行距，这里显式归零。
+            getView().setLineSpacing(0, 1f);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getView().setLineHeight(lineHeightPx);
+        } else {
+            getView().setLineSpacing(lineSpacingExtraPx(lineHeightPx, fontHeight), 1f);
+        }
+        requestLayout();
+    }
+
+    /** 行高与字体高度之差（setLineSpacing 的额外行距）；Android 8 的补差值与 setLineHeight 内部相同。 */
+    static int lineSpacingExtraPx(int lineHeightPx, int fontHeightPx) {
+        return lineHeightPx - fontHeightPx;
     }
 
     @Override
@@ -316,6 +354,9 @@ public class Text extends HMBase<TextView> {
         setTextDecoration("none");
         setTextOverflow("ellipsis");
         setTextLineClamp(Integer.MAX_VALUE);
+        // 行高与倍数行距都回到默认（单倍行距）。
+        lineHeightPx = -1;
+        getView().setLineSpacing(0, 1f);
         setLetterSpacing(0);
         setLetterSpacing(1);
     }
@@ -355,6 +396,9 @@ public class Text extends HMBase<TextView> {
                 break;
             case HummerStyleUtils.Hummer.LINE_SPACING_MULTI:
                 setLineSpacingMulti((float) value);
+                break;
+            case HummerStyleUtils.Hummer.LINE_HEIGHT:
+                setLineHeight((float) value);
                 break;
             case HummerStyleUtils.Hummer.TEXT_VERTICAL_ALIGN:
                 setTextVerticalAlign(String.valueOf(value));
