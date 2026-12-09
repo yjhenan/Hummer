@@ -26,7 +26,7 @@ Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同�
 
 - `ws`：唯一长期发布分支，后续 fork 发布都推这里。
 - `t53/*`：历史分支，已归档，内容都在 `ws`；保留只为追溯，不再更新。
-- 版本 tag：`0.4.7-ws.1`、`0.4.7-ws.2`、`0.4.7-ws.3`、`0.4.7-ws.4`、`0.4.7-ws.5`、`0.4.7-ws.6` 分别对应六个发布提交。
+- 版本 tag：`0.4.7-ws.1`、`0.4.7-ws.2`、`0.4.7-ws.3`、`0.4.7-ws.4`、`0.4.7-ws.5`、`0.4.7-ws.6`、`0.4.7-ws.7`、`0.4.7-ws.8` 分别对应八个发布提交。
 
 ## Fork 改动
 
@@ -47,6 +47,12 @@ Hummer 是一套高性能高可用的跨端开发框架，一套代码可以同�
   `clearInterrupt`、`setMemoryLimit`、`queryAndClearMemoryLimitExceeded`，
   宿主可在看门狗里先请求中断、再以杀进程兜底；JNI 维护有效 runtime 句柄集合，
   释放后晚到的请求直接丢弃。
+- **原生 ES 模块加载**。`JSEngine` 暴露 `evaluateModule`、`setModuleSource`、
+  `clearModuleSources`、`setModuleResolver`；QuickJS 侧新增 `NAPISetModuleLoader`、
+  `NAPISetModuleSource`、`NAPIClearModuleSources`、`NAPIRunModule`。宿主提供模块名规范化
+  与源码，C 侧不读文件系统；静态/动态 import、`import.meta.url` 走原生加载，
+  模块顶层异常按 Promise 拒绝还原为 NAPI 异常，中断或作业异常时停止 drain。
+  脚本模式 `evaluateJavaScript` 行为不变。
 
 ## 版本规则
 

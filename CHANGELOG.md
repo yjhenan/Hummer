@@ -11,8 +11,29 @@
 | `0.4.7-ws.5` | `0.4.7-ws.5` | JNI 暴露引擎中断与内存上限接口 | `de1292c0` |
 | `0.4.7-ws.6` | `0.4.7-ws.6` | QuickJS 中断快路径：请求在下一个检查点生效 | 见下 |
 | `0.4.7-ws.7` | `0.4.7-ws.7` | Text 增加 `lineHeight`（相邻两行基线的距离），字号变化后保持 | 见下 |
+| `0.4.7-ws.8` | `0.4.7-ws.8` | 原生 ES 模块加载：JNI 暴露 `evaluateModule` 等，QuickJS 新增四个模块加载导出 | `cb772cc1` |
 
 长期发布分支为 `ws`；`t53/*` 是历史分支，已归档，内容都在 `ws`。
+
+## 0.4.7-ws.8（2026-12-09，本地 tag `0.4.7-ws.8`，未推送）
+
+- 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
+- fork 提交：Hummer `cb772cc1`（Java/JNI）、`hummer-virtual-js-engine` `32e7bee`（C 侧，T53 r7）。
+- 改动：`JSEngine` 新增 `evaluateModule`、`setModuleSource`、`clearModuleSources`、
+  `setModuleResolver` 与 `ModuleResolver` 接口；JNI 在 Java 字符串与 C 缓冲区之间复制，
+  销毁上下文时释放 resolver 全局引用。QuickJS 侧新增 `NAPISetModuleLoader`、
+  `NAPISetModuleSource`、`NAPIClearModuleSources`、`NAPIRunModule`，宿主提供模块名规范化
+  与源码，C 侧不读文件系统；静态/动态 import、`import.meta.url` 与模块顶层异常按 Promise
+  拒绝还原为 NAPI 异常；`processPendingTask` 在中断或作业异常时停止 drain，Promise 作业里
+  消费的中断也按失败返回。脚本模式 `evaluateJavaScript` / `evaluateBytecode` 行为不变。
+- QuickJS：OrangeLab 2.1.8 桥 + QuickJS 2026-06-04（`3d5e064`）加
+  `hummer-virtual-js-engine` 的 `patches/quickjs/`；四 ABI 共导出 64 个 `NAPI*`/`napi_*`
+  （新增四个模块加载符号），仍无 `JS_*`；四个 ABI 的 `libqjs.so` 全是
+  `PT_LOAD p_align=0x4000`；压缩包 SHA256 `b6ac9941…`。
+- 测试：`hummer-virtual-js-engine` 宿主机原生模块用例 57 项、T58 中断/内存上限回归 56 项
+  全过；本轮未做 Android 设备验收，宿主接入见主仓 T66。
+- 构建参数：JDK 11 / Gradle 6.7.1 / AGP 4.2.2 / NDK 28.2 / CMake 3.22.1；五个 AAR 在
+  `dist/0.4.7-ws.8/maven/`，`hummer-core` AAR SHA256 `c5934506…`。
 
 ## 0.4.7-ws.7（2026-12-05，tag `0.4.7-ws.7`）
 
