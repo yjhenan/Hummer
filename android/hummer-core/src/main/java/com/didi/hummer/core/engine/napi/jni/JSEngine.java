@@ -86,6 +86,48 @@ public class JSEngine {
     public static native Object evaluateJavaScript(long jsContext, String script, String scriptId);
     public static native byte[] compileJavaScript(long jsContext, String script, String scriptId);
     public static native Object evaluateBytecode(long jsContext, byte[] bytecode);
+
+    /**
+     * 以 ES 模块语义求值入口源码，返回入口模块的命名空间对象（{@code default} 即入口表）。
+     * <p>
+     * 与 {@link #evaluateJavaScript(long, String, String)} 不同，静态 import/export、动态 import()
+     * 与 import.meta.url 由 QuickJS 原生处理，宿主只需先用 {@link #setModuleSource} 预置模块，
+     * 或通过 {@link #setModuleResolver} 提供按名取源码的回调。现有脚本模式接口不变。
+     *
+     * @param scriptId 入口模块名，同时作为 import.meta.url 与错误堆栈里的模块名
+     */
+    public static native Object evaluateModule(long jsContext, String script, String scriptId);
+
+    /**
+     * 预置一条“模块名 → 源码”。模块名必须已是规范化名；native 会复制源码，调用后可释放。
+     * 宿主可一次性注入整张模块图，避免每次 import 都过 JNI。
+     */
+    public static native void setModuleSource(long jsContext, String moduleName, String source);
+
+    /** 清空预置模块表；已求值的模块不受影响。 */
+    public static native void clearModuleSources(long jsContext);
+
+    /**
+     * 设置模块名规范化与按名取源码的宿主回调。未设置时只查预置模块表。
+     * 必须在 JS 线程调用，并在 {@link #evaluateModule} 之前设置。
+     */
+    public static native void setModuleResolver(long jsContext, ModuleResolver resolver);
+
+    /**
+     * 模块加载回调。两个方法都在 JS 线程同步调用，不能阻塞、不能回调进同一次求值。
+     * 返回值只需在调用返回前有效；native 会立即复制或编译。
+     */
+    public interface ModuleResolver {
+        /**
+         * 规范化模块名。baseName 是引用方模块名，moduleName 是 import 原始说明符。
+         * 返回 null 表示无法解析（本次加载失败）。
+         */
+        String normalize(String baseName, String moduleName);
+
+        /** 按规范化模块名取 UTF-8 源码；返回 null 表示找不到。 */
+        String load(String moduleName);
+    }
+
     public static native void setProperty(long jsContext, long object, String key, Object value);
     public static native Object getProperty(long jsContext, long object, String key);
     public static native boolean delProperty(long jsContext, long object, String key);

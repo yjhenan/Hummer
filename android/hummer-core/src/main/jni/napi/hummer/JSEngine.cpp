@@ -5,8 +5,11 @@
 #include <jni.h>
 #include <js_native_api.h>
 #include <cstdint>
+#include <cstring>
+#include <map>
 #include <mutex>
 #include <set>
+#include <string>
 #include "HummerJNI.h"
 #include "JSUtils.h"
 #include "JSException.h"
@@ -53,6 +56,126 @@ thread_local int ctxCount = 0;
 static std::mutex runtimeHandlesMutex;
 static std::set<NAPIRuntime> runtimeHandles;
 
+// ---- 原生 ES 模块加载（ADR-0047 C2）----
+//
+// C 侧只认两个宿主回调：规范化模块名、按名取源码。这里把它们转给 Java 的
+// JSEngine.ModuleResolver；模块表也可以由宿主用 setModuleSource 一次性预置，避免每次
+// import 都过 JNI。回调都在 JS 线程的求值过程中同步调用，所以 lastSource 只保留一份，
+// 加载器拿到 const char* 后立即编译，不会跨调用使用。
+struct ModuleResolverEntry {
+    jobject resolver; // JSEngine.ModuleResolver 的全局引用
+    std::string lastSource; // 供 NAPIModuleLoadFunc 返回的缓冲区
+};
+
+static std::mutex moduleResolversMutex;
+static std::map<jlong, ModuleResolverEntry *> moduleResolvers;
+
+// 按 NAPIEnv 找到对应上下文的 resolver。返回的指针只在同一次求值内有效：
+// 销毁上下文也在 JS 线程，二者不会并发。
+static ModuleResolverEntry *findModuleResolver(NAPIEnv env) {
+    if (env == nullptr) {
+        return nullptr;
+    }
+    jlong key = JSUtils::toJsContextPtr(env);
+    std::lock_guard<std::mutex> lock(moduleResolversMutex);
+    auto iter = moduleResolvers.find(key);
+    return iter == moduleResolvers.end() ? nullptr : iter->second;
+}
+
+static jmethodID resolveModuleMethod(JNIEnv *env, jobject resolver, const char *name,
+                                     const char *signature) {
+    jclass cls = env->GetObjectClass(resolver);
+    jmethodID method = env->GetMethodID(cls, name, signature);
+    env->DeleteLocalRef(cls);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return nullptr;
+    }
+    return method;
+}
+
+extern "C" {
+// 规范化：把 Java 返回的字符串复制到 C 侧缓冲区，生命周期问题留在 C 侧解决。
+static NAPICommonStatus jniModuleNormalize(void *opaque, NAPIEnv env, const char *baseName,
+                                           const char *moduleName, char *out, size_t outCapacity,
+                                           size_t *outLength) {
+    (void) opaque;
+    ModuleResolverEntry *entry = findModuleResolver(env);
+    if (entry == nullptr || out == nullptr || outCapacity == 0 || outLength == nullptr) {
+        return NAPICommonInvalidArg;
+    }
+    JNIEnv *jenv = JNI_GetEnv();
+    jmethodID method = resolveModuleMethod(
+            jenv, entry->resolver, "normalize",
+            "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
+    if (method == nullptr) {
+        JNI_DetachEnv();
+        return NAPICommonInvalidArg;
+    }
+    jstring jBase = baseName ? jenv->NewStringUTF(baseName) : nullptr;
+    jstring jName = moduleName ? jenv->NewStringUTF(moduleName) : nullptr;
+    auto result = reinterpret_cast<jstring>(jenv->CallObjectMethod(entry->resolver, method, jBase, jName));
+    NAPICommonStatus status = NAPICommonInvalidArg;
+    if (!jenv->ExceptionCheck() && result != nullptr) {
+        const char *utf = jenv->GetStringUTFChars(result, nullptr);
+        if (utf != nullptr) {
+            size_t len = strlen(utf);
+            if (len < outCapacity) {
+                memcpy(out, utf, len);
+                out[len] = '\0';
+                *outLength = len;
+                status = NAPICommonOK;
+            }
+            jenv->ReleaseStringUTFChars(result, utf);
+        }
+    } else if (jenv->ExceptionCheck()) {
+        // Java 回调抛异常：清掉，按“无法解析”失败，不把 JNI 异常带进 QuickJS。
+        jenv->ExceptionClear();
+    }
+    if (jBase != nullptr) jenv->DeleteLocalRef(jBase);
+    if (jName != nullptr) jenv->DeleteLocalRef(jName);
+    if (result != nullptr) jenv->DeleteLocalRef(result);
+    JNI_DetachEnv();
+    return status;
+}
+
+// 取源码：Java 返回的 UTF-8 字符串复制进 entry->lastSource，
+// 加载器会在本次回调返回后立即 JS_Eval，不会跨调用使用该指针。
+static NAPICommonStatus jniModuleLoad(void *opaque, NAPIEnv env, const char *moduleName,
+                                      const char **source, size_t *sourceLen) {
+    (void) opaque;
+    ModuleResolverEntry *entry = findModuleResolver(env);
+    if (entry == nullptr || source == nullptr || sourceLen == nullptr) {
+        return NAPICommonInvalidArg;
+    }
+    JNIEnv *jenv = JNI_GetEnv();
+    jmethodID method = resolveModuleMethod(jenv, entry->resolver, "load", "(Ljava/lang/String;)Ljava/lang/String;");
+    if (method == nullptr) {
+        JNI_DetachEnv();
+        return NAPICommonInvalidArg;
+    }
+    jstring jName = moduleName ? jenv->NewStringUTF(moduleName) : nullptr;
+    auto result = reinterpret_cast<jstring>(jenv->CallObjectMethod(entry->resolver, method, jName));
+    NAPICommonStatus status = NAPICommonInvalidArg;
+    if (!jenv->ExceptionCheck() && result != nullptr) {
+        const char *utf = jenv->GetStringUTFChars(result, nullptr);
+        if (utf != nullptr) {
+            entry->lastSource.assign(utf);
+            jenv->ReleaseStringUTFChars(result, utf);
+            *source = entry->lastSource.c_str();
+            *sourceLen = entry->lastSource.size();
+            status = NAPICommonOK;
+        }
+    } else if (jenv->ExceptionCheck()) {
+        jenv->ExceptionClear();
+    }
+    if (jName != nullptr) jenv->DeleteLocalRef(jName);
+    if (result != nullptr) jenv->DeleteLocalRef(result);
+    JNI_DetachEnv();
+    return status;
+}
+} // extern "C"
+
 extern "C"
 JNIEXPORT jlong JNICALL
 Java_com_didi_hummer_core_engine_napi_jni_JSEngine_createJSContext(JNIEnv *env, jclass clazz) {
@@ -80,6 +203,17 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_createJSContext(JNIEnv *env, 
 extern "C"
 JNIEXPORT void JNICALL
 Java_com_didi_hummer_core_engine_napi_jni_JSEngine_destroyJSContext(JNIEnv *env, jclass clazz, jlong js_context) {
+    // 先释放该上下文的模块 resolver 全局引用，避免销毁后泄漏。
+    {
+        std::lock_guard<std::mutex> lock(moduleResolversMutex);
+        auto iter = moduleResolvers.find(js_context);
+        if (iter != moduleResolvers.end()) {
+            env->DeleteGlobalRef(iter->second->resolver);
+            delete iter->second;
+            moduleResolvers.erase(iter);
+        }
+    }
+
     auto globalEnv = JSUtils::toJsContext(js_context);
     JSUtils::removeJSContext(js_context);
 
@@ -189,6 +323,95 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_evaluateBytecode(JNIEnv *env,
     }
 
     return JSUtils::JsValueToJavaObject(globalEnv, result, true);
+}
+
+// ---- 原生 ES 模块加载（ADR-0047 C2 / T53 下一轮）----
+
+extern "C"
+JNIEXPORT jobject JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_evaluateModule(JNIEnv *env, jclass clazz, jlong js_context,
+                                                                  jstring script, jstring scriptId) {
+    auto globalEnv = JSUtils::toJsContext(js_context);
+    if (globalEnv == nullptr || script == nullptr) {
+        return nullptr;
+    }
+    const char *charScript = env->GetStringUTFChars(script, nullptr);
+    const char *charScriptId = scriptId ? env->GetStringUTFChars(scriptId, nullptr) : "";
+
+    NAPIValue result;
+    auto status = NAPIRunModule(globalEnv, charScript, charScriptId, &result);
+    LOGD("eval module status: %d", status);
+
+    env->ReleaseStringUTFChars(script, charScript);
+    if (scriptId && charScriptId) {
+        env->ReleaseStringUTFChars(scriptId, charScriptId);
+    }
+
+    if (status == NAPIExceptionPendingException) {
+        reportExceptionIfNeed(globalEnv);
+        jstring msg = env->NewStringUTF("JavaScript module evaluate exception");
+        jobject obj = env->NewObject(JSUtils::jsExceptionCls, JSUtils::jsExceptionInitMethodID, msg);
+        env->DeleteLocalRef(msg);
+        return obj;
+    }
+
+    return JSUtils::JsValueToJavaObject(globalEnv, result, true);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_setModuleSource(JNIEnv *env, jclass clazz, jlong js_context,
+                                                                  jstring moduleName, jstring source) {
+    auto globalEnv = JSUtils::toJsContext(js_context);
+    if (globalEnv == nullptr || runtime == nullptr || moduleName == nullptr) {
+        return;
+    }
+    const char *name = env->GetStringUTFChars(moduleName, nullptr);
+    const char *text = source ? env->GetStringUTFChars(source, nullptr) : "";
+    if (name != nullptr && text != nullptr) {
+        NAPISetModuleSource(runtime, name, text, strlen(text));
+    }
+    if (name != nullptr) {
+        env->ReleaseStringUTFChars(moduleName, name);
+    }
+    if (source && text != nullptr) {
+        env->ReleaseStringUTFChars(source, text);
+    }
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_clearModuleSources(JNIEnv *env, jclass clazz, jlong js_context) {
+    if (JSUtils::toJsContext(js_context) == nullptr || runtime == nullptr) {
+        return;
+    }
+    NAPIClearModuleSources(runtime);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_setModuleResolver(JNIEnv *env, jclass clazz, jlong js_context,
+                                                                     jobject resolver) {
+    if (JSUtils::toJsContext(js_context) == nullptr || runtime == nullptr) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(moduleResolversMutex);
+        auto iter = moduleResolvers.find(js_context);
+        if (iter != moduleResolvers.end()) {
+            env->DeleteGlobalRef(iter->second->resolver);
+            delete iter->second;
+            moduleResolvers.erase(iter);
+        }
+        if (resolver != nullptr) {
+            auto *entry = new ModuleResolverEntry();
+            entry->resolver = env->NewGlobalRef(resolver);
+            moduleResolvers[js_context] = entry;
+        }
+    }
+    // resolver 为空时只保留预置模块表（loader 仍会在表里查）。
+    NAPISetModuleLoader(runtime, resolver ? jniModuleNormalize : nullptr,
+                        resolver ? jniModuleLoad : nullptr, nullptr);
 }
 
 extern "C"
