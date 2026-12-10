@@ -16,27 +16,29 @@
 
 长期发布分支为 `ws`；`t53/*` 是历史分支，已归档，内容都在 `ws`。
 
-## 0.4.7-ws.9（2026-12-10，本地 tag `0.4.7-ws.9`，未推送；**E10 实验构件**）
+## 0.4.7-ws.9（2026-12-11 更新，本地 tag `0.4.7-ws.9`，未推送；**E10 实验构件**）
 
 - **这不是稳定发布**：只用于 ADR-0047 实验 E10（QuickJS 直接解析作者 JSX，替代运行期
   acorn）。是否采纳等负责人看过模拟器数字再决定；本分支不合并、不推远端。
 - 上游基线：`didi/Hummer` `ba0d5be2`（0.4.7）。
 - Hummer Java/JNI 与 ws.8 相同；只换 QuickJS 压缩包。构建脚本以
-  `QJS_COMMIT=ae8876a5e53f1a53922891d692fe5a467cef1319` 校验 QuickJS 分叉提交。
-- QuickJS：分叉仓 `yjhenan/quickjs` 的 `e10-jsx` 分支 `ae8876a5`（上游 `3d5e064`
-  + T58 r7 中断 + 原生 JSX + 拒绝顶层 await），由引擎分叉分支 `e10-napi-jsx`
-  `446422f` + `374978e` + `6c2aedf` 构建；引擎三处 `JS_Eval` 打开
+  `QJS_COMMIT=a58dc9a21e5da15203af44a6c265d6bbe29edfe2` 校验 QuickJS 分叉提交。
+- QuickJS：分叉仓 `yjhenan/quickjs` 的 `e10-jsx` 分支 `a58dc9a`（上游 `3d5e064`
+  + T58 r7 中断 + 原生 JSX + 拒绝顶层 await），由引擎分叉分支 `qjs-fork-e10`
+  `3b6e244`（与 `e10-napi-jsx` 同一提交）构建；引擎三处 `JS_Eval` 打开
   `JS_EVAL_FLAG_JSX`，两处模块编译再加 `JS_EVAL_FLAG_REJECT_TLA`，普通 JS 解析结果不变。
-  修复：加载器先复制宿主源码（JNI 的单缓冲会被递归加载覆盖）；不在依赖解析期调用
-  `JS_GetImportMeta`；成功 eval 后清掉 JSX 箭头函数回溯解析留下的 pending 异常。
+  转正前修复：JSX 预扫描跨括号内 JSX 时不再把 `</Name>` 当正则、不再留下 pending
+  SyntaxError；引擎删除“成功 eval 后清 pending”兜底；加载器恢复给被 import 的子模块
+  设置 `import.meta.url`。
 - 四 ABI `libqjs.so`（strip 后，括号内为相对 ws.8 的增量）：
-  arm64-v8a 797,680（+17,416）、armeabi-v7a 547,468（+9,976）、
-  x86 800,724（+12,200）、x86_64 809,880（+16,960）；四个 ABI 仍
+  arm64-v8a 800,896（+20,632）、armeabi-v7a 549,340（+11,848）、
+  x86 803,556（+15,032）、x86_64 812,904（+19,984）；四个 ABI 仍
   `PT_LOAD p_align=0x4000`，共导出 64 个 `NAPI*`/`napi_*`、无 `JS_*`。
-- qjs 压缩包 SHA256 `33f67919827b12affc49ffed674b68793bba55af13199449123595bbcde5d992`；
-  `hummer-core` AAR SHA256 `3daa25e8866a920593b1dc0de12a8436a2b3a574ea39b6a75cb02af035bf91a4`。
-- 测试：`hummer-virtual-js-engine` 宿主机原生模块用例、中断/内存上限回归全过；
-  设备对比与回归见主仓 `docs/05-开发记录/设备证据/E10/第二阶段/`。
+- qjs 压缩包 SHA256 `496872f46e7f155bc422a8a0fe05c5e4e4367fba00691f2c9f6b0b038164e62b`；
+  `hummer-core` AAR SHA256 `24593429888d29bb2ab9ae6c8d0d0066ff1c74d9a4cf7bef869b7f439cb31234`。
+- 测试：`hummer-virtual-js-engine` 宿主机原生模块 70 项、中断/内存上限 56 项全过；
+  QuickJS 自带测试宏开/宏关均通过；设备对比与回归见主仓
+  `docs/05-开发记录/设备证据/E10/第二阶段/`。
 
 ## 0.4.7-ws.8（2026-12-09，本地 tag `0.4.7-ws.8`，未推送）
 
