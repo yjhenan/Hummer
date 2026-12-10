@@ -18,8 +18,11 @@ CMAKE_HOME=${CMAKE_HOME:-"$SDK/cmake/3.22.1"}
 JDK_HOME=${JDK_HOME:-"D:/DevTools/vmr/versions/jdk_versions/jdk-microsoft-11.0.33.1+1"}
 GRADLE_BIN=${GRADLE_BIN:-"D:/Program Files/Android/.gradle/distributions/gradle-6.7.1/bin/gradle.bat"}
 GRADLE_USER_HOME=${GRADLE_USER_HOME:-"D:/Program Files/Android/gradle-home"}
-# QuickJS 子模块 commit：3d5e064（上游 release）；T58 r7 中断快路径补丁在 hummer-virtual-js-engine 的 patches/quickjs/，由构建脚本打在源码副本上
-QJS_COMMIT="3d5e064e9dd67c70f7962836505a7fa067bf0a4e"
+# QuickJS 子模块来自分叉仓 yjhenan/quickjs 的 ws 分支（上游 3d5e064 + T58 r7 中断改动）；
+# qjs tarball 由 hummer-virtual-js-engine 的 qjs-fork-ws 分支构建。
+# QJS_REPO 校验默认按 ws 分支提交；构建 e10-jsx 实验（qjs-fork-e10）时用 QJS_COMMIT 覆盖。
+QJS_UPSTREAM_COMMIT="3d5e064e9dd67c70f7962836505a7fa067bf0a4e"
+QJS_COMMIT=${QJS_COMMIT:-"7b99ac076d7fc4da090506b9adf939d3691e156c"}
 QJS_VERSION="2026-06-04"
 QJS_TARBALL_SHA256=${QJS_TARBALL_SHA256:-"b6ac99413e9ebd1edee53355c4a174cc1863ac26398dd438a331fb31f0fcf645"}
 DIST="$ROOT/dist/$VERSION"
@@ -243,6 +246,7 @@ FORK_COMMIT=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)
   echo "upstream_commit=ba0d5be2"
   echo "fork_commit=$FORK_COMMIT"
   echo "quickjs_version=$QJS_VERSION"
+  echo "quickjs_upstream_commit=$QJS_UPSTREAM_COMMIT"
   echo "quickjs_commit=$QJS_COMMIT"
   echo "qjs_tarball=$QJS_TARBALL"
   echo "qjs_tarball_sha256=$QJS_ACTUAL_SHA"
