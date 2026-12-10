@@ -25,16 +25,16 @@
   `QJS_COMMIT=ae8876a5e53f1a53922891d692fe5a467cef1319` 校验 QuickJS 分叉提交。
 - QuickJS：分叉仓 `yjhenan/quickjs` 的 `e10-jsx` 分支 `ae8876a5`（上游 `3d5e064`
   + T58 r7 中断 + 原生 JSX + 拒绝顶层 await），由引擎分叉分支 `e10-napi-jsx`
-  `446422f` + 修复 `374978e` 构建；引擎三处 `JS_Eval` 打开 `JS_EVAL_FLAG_JSX`，
-  两处模块编译再加 `JS_EVAL_FLAG_REJECT_TLA`，普通 JS 解析结果不变。修复：
-  加载器先复制宿主源码（JNI 的单缓冲会被递归加载覆盖），且不在依赖解析期调用
-  `JS_GetImportMeta`（会让含 JSX 的父模块留下 pending SyntaxError）。
+  `446422f` + `374978e` + `6c2aedf` 构建；引擎三处 `JS_Eval` 打开
+  `JS_EVAL_FLAG_JSX`，两处模块编译再加 `JS_EVAL_FLAG_REJECT_TLA`，普通 JS 解析结果不变。
+  修复：加载器先复制宿主源码（JNI 的单缓冲会被递归加载覆盖）；不在依赖解析期调用
+  `JS_GetImportMeta`；成功 eval 后清掉 JSX 箭头函数回溯解析留下的 pending 异常。
 - 四 ABI `libqjs.so`（strip 后，括号内为相对 ws.8 的增量）：
-  arm64-v8a 797,504（+17,240）、armeabi-v7a 547,388（+9,896）、
-  x86 800,532（+12,008）、x86_64 809,752（+16,832）；四个 ABI 仍
+  arm64-v8a 797,680（+17,416）、armeabi-v7a 547,468（+9,976）、
+  x86 800,724（+12,200）、x86_64 809,880（+16,960）；四个 ABI 仍
   `PT_LOAD p_align=0x4000`，共导出 64 个 `NAPI*`/`napi_*`、无 `JS_*`。
-- qjs 压缩包 SHA256 `e4472060247ad7fdc0615ced115c489443b0aa3b11eafeacb06dd0f6500bdf8a`；
-  `hummer-core` AAR SHA256 `49988e2dcb2fabf2d82c8203b75598e3d94b8720e4be9c982c45abea724860c4`。
+- qjs 压缩包 SHA256 `33f67919827b12affc49ffed674b68793bba55af13199449123595bbcde5d992`；
+  `hummer-core` AAR SHA256 `3daa25e8866a920593b1dc0de12a8436a2b3a574ea39b6a75cb02af035bf91a4`。
 - 测试：`hummer-virtual-js-engine` 宿主机原生模块用例、中断/内存上限回归全过；
   设备对比与回归见主仓 `docs/05-开发记录/设备证据/E10/第二阶段/`。
 
