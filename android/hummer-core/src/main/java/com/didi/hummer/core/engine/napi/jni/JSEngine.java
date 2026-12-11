@@ -171,4 +171,15 @@ public class JSEngine {
      * out of memory 可能被作者 try/catch 接住，宿主应以此标志判断是否真的触发过上限。
      */
     public static native boolean queryAndClearMemoryLimitExceeded();
+
+    /**
+     * 立即跑一次 QuickJS 的完整 GC（JS_RunGC）。必须在 JS 线程调用；句柄为 0 或 runtime
+     * 已释放时什么都不做。
+     * <p>
+     * 用途：Hummer 移除的视图树要等 JS 包装对象回收后才从 ObjectPool 释放。JS 堆很小、
+     * 原生视图很多时 QuickJS 不会很快触发 GC，进程 RSS 会先到看门狗上限。宿主在 RSS
+     * 越过软水位、或准备按超限杀进程之前主动调用。Hummer 的 onDestroy 会逐层 post
+     * 解保护，通常要隔一会儿再调用一次（多轮）才能收完整棵旧树。
+     */
+    public static native void collectGarbage(long handle);
 }

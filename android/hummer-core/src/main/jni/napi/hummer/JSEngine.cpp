@@ -617,8 +617,8 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_unprotect(JNIEnv *env, jclass
     napi_reference_unref(globalEnv, valueRef, nullptr);
 }
 
-// 以下五个是 T58 新增的中断与内存上限接口，用于宿主的看门狗：
-// - runtimeHandle/setMemoryLimit/queryAndClearMemoryLimitExceeded 必须在 JS 线程调用
+// 以下六个是 T58 新增的中断、内存上限与 GC 接口，用于宿主的看门狗：
+// - runtimeHandle/setMemoryLimit/queryAndClearMemoryLimitExceeded/collectGarbage 必须在 JS 线程调用
 //   （runtime 是 thread_local，且 QuickJS 的 runtime 不做跨线程同步）；
 // - requestInterrupt/clearInterrupt 可从任意线程调用，句柄 0 或已失效时什么都不做。
 
@@ -690,4 +690,20 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_queryAndClearMemoryLimitExcee
     bool exceeded = false;
     NAPIQueryAndClearMemoryLimitExceeded(runtime, &exceeded);
     return exceeded ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_collectGarbage(JNIEnv *env, jclass clazz, jlong handle) {
+    // 只能在 JS 线程调用。持锁确认句柄仍有效，避免 runtime 已释放时访问野指针。
+    if (handle == 0) {
+        return;
+    }
+    auto target = reinterpret_cast<NAPIRuntime>(handle);
+    std::lock_guard<std::mutex> lock(runtimeHandlesMutex);
+    if (runtimeHandles.find(target) == runtimeHandles.end()) {
+        LOGD("collectGarbage: stale runtime handle");
+        return;
+    }
+    NAPICollectGarbage(target);
 }
