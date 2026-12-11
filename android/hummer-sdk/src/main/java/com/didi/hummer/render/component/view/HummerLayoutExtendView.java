@@ -176,16 +176,31 @@ public abstract class HummerLayoutExtendView extends HMBase<HummerLayout>
         getView().removeAllViews();
     }
 
-    /** 被移除的子树递归解保护：每层 children 只被其父 appendChild protect 过一次。 */
+    /**
+     * 被移除的子树一次性解保护：每层 children 只被其父 appendChild protect 过一次。
+     * 用显式栈而不是递归，避免特别深的视图树把主线程栈打爆；调用发生在 JS 线程（页面主线程）。
+     */
     public void releaseSubtree() {
-        List<HMBase> copy = new ArrayList<>(children);
-        children.clear();
-        for (HMBase child : copy) {
-            if (child == null || child.getJSValue() == null) {
+        List<HMBase> stack = new ArrayList<>();
+        stack.add(this);
+        while (!stack.isEmpty()) {
+            HMBase node = stack.remove(stack.size() - 1);
+            if (!(node instanceof HummerLayoutExtendView)) {
                 continue;
             }
-            child.getJSValue().unprotect();
-            releaseSubtree(child);
+            HummerLayoutExtendView container = (HummerLayoutExtendView) node;
+            if (container.children.isEmpty()) {
+                continue;
+            }
+            List<HMBase> copy = new ArrayList<>(container.children);
+            container.children.clear();
+            for (HMBase child : copy) {
+                if (child == null || child.getJSValue() == null) {
+                    continue;
+                }
+                child.getJSValue().unprotect();
+                stack.add(child);
+            }
         }
     }
 
