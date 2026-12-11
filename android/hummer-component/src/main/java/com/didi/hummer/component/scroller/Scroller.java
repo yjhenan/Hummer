@@ -276,6 +276,7 @@ public class Scroller extends HMBase<SmartRefreshLayout> implements HMBase.Posit
         child.getJSValue().unprotect();
         child.setPositionChangedListener(null);
         children.remove(child);
+        com.didi.hummer.render.component.view.HummerLayoutExtendView.releaseSubtree(child);
         getNode().removeChild(child.getNode());
 
         // fixed 布局操作
@@ -303,6 +304,7 @@ public class Scroller extends HMBase<SmartRefreshLayout> implements HMBase.Posit
         for (HMBase hmBase : children) {
             hmBase.getJSValue().unprotect();
             hmBase.setPositionChangedListener(null);
+            com.didi.hummer.render.component.view.HummerLayoutExtendView.releaseSubtree(hmBase);
         }
         children.clear();
         getNode().removeAll();

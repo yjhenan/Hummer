@@ -122,6 +122,9 @@ public abstract class HummerLayoutExtendView extends HMBase<HummerLayout>
         child.setPositionChangedListener(null);
         child.setDisplayChangedListener(null);
         children.remove(child);
+        // T58 r10：被移除的子树一次性解除后代保护，单个 JS GC 就能收完整棵树，
+        // 不再依赖 onDestroy 的逐层 post + 多轮 GC（页面整页重建时会积压到看门狗上限）。
+        releaseSubtree(child);
 
         // inline box 事件透传
         if (child.getInlineBox() != null) {
@@ -166,10 +169,31 @@ public abstract class HummerLayoutExtendView extends HMBase<HummerLayout>
             hmBase.getJSValue().unprotect();
             hmBase.setPositionChangedListener(null);
             hmBase.setDisplayChangedListener(null);
+            releaseSubtree(hmBase);
         }
         children.clear();
 
         getView().removeAllViews();
+    }
+
+    /** 被移除的子树递归解保护：每层 children 只被其父 appendChild protect 过一次。 */
+    public void releaseSubtree() {
+        List<HMBase> copy = new ArrayList<>(children);
+        children.clear();
+        for (HMBase child : copy) {
+            if (child == null || child.getJSValue() == null) {
+                continue;
+            }
+            child.getJSValue().unprotect();
+            releaseSubtree(child);
+        }
+    }
+
+    /** 静态入口：子类（如 Scroller）的 children 不在本类里，移除后由调用方调它。 */
+    public static void releaseSubtree(HMBase child) {
+        if (child instanceof HummerLayoutExtendView) {
+            ((HummerLayoutExtendView) child).releaseSubtree();
+        }
     }
 
     public void insertBefore(HMBase child, HMBase existing) {
