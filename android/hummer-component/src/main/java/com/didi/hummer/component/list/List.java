@@ -243,6 +243,8 @@ public class List extends HMBase<SmartRefreshLayout> {
         super.onCreate();
         recyclerView.addOnScrollListener(mOnScrollListener);
         adapter = new HMListAdapter(getContext(), instanceManager);
+        // 默认回收池超上限会静默丢弃 ViewHolder；换成 adapter 的池，丢掉时解保护条目。
+        recyclerView.setRecycledViewPool(adapter.createRecycledViewPool());
         recyclerView.setAdapter(adapter);
 
         recyclerViewNode = YogaNodeUtil.createYogaNode();
