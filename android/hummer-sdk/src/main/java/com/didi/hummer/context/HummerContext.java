@@ -15,6 +15,7 @@ import com.didi.hummer.core.util.BytecodeCacheUtil;
 import com.didi.hummer.core.util.DebugUtil;
 import com.didi.hummer.core.util.HMGsonUtil;
 import com.didi.hummer.core.util.HMLog;
+import com.didi.hummer.core.util.InvokeLog;
 import com.didi.hummer.debug.HummerInvokerAnalyzerFactory;
 import com.didi.hummer.debug.InvokerAnalyzer;
 import com.didi.hummer.module.notifycenter.NotifyCenter;
@@ -26,7 +27,6 @@ import com.didi.hummer.render.component.view.Invoker;
 import com.didi.hummer.render.style.HummerLayout;
 import com.didi.hummer.utils.EnvUtil;
 
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -574,7 +574,7 @@ public class HummerContext extends ContextWrapper {
                 }
             }
         }
-        HMLog.d("HummerNative", String.format("onJsFunctionCall: <%s> %s", funcName, Arrays.toString(params)));
+        HMLog.d("HummerNative", InvokeLog.jsFunctionCall(funcName, params.length));
         return mNativeCallbacks.get(funcName).call(params);
     }
 

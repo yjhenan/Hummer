@@ -5,8 +5,7 @@ import com.didi.hummer.core.engine.jsc.JSCUtils;
 import com.didi.hummer.core.util.DebugUtil;
 import com.didi.hummer.core.util.ExceptionUtil;
 import com.didi.hummer.core.util.HMLog;
-
-import java.util.Arrays;
+import com.didi.hummer.core.util.InvokeLog;
 
 public class HummerBridge {
 
@@ -28,9 +27,7 @@ public class HummerBridge {
 
     private long invoke(String className, long objectID, String methodName, long... params) {
         if (DebugUtil.isDebuggable()) {
-            HMLog.d("HummerNative", String.format(
-                    "[Java invoked][objectID=%d][className=%s][method=%s][params=%s]",
-                    objectID, className, methodName, Arrays.toString(params)));
+            HMLog.d("HummerNative", InvokeLog.javaInvoked(objectID, className, methodName, params.length));
         }
 
         if (mCallback == null) {
@@ -52,7 +49,9 @@ public class HummerBridge {
         } catch (Exception e) {
             String jsStack = ExceptionUtil.getJSErrorStack(JSCContext.wrapper(jsContext));
             ExceptionUtil.addStackTrace(e, new StackTraceElement("<<JS_Stack>>", "", "\n" + jsStack, -1));
-            ExceptionUtil.addStackTrace(e, new StackTraceElement(String.format("<<Bridge>> (%d) %s", objectID, className), methodName, Arrays.toString(parameters), -1));
+            // 堆栈的“文件名”也不放参数值；异常栈会被 debug 包 console.error 打到 logcat。
+            int paramCount = parameters == null ? 0 : parameters.length;
+            ExceptionUtil.addStackTrace(e, new StackTraceElement(String.format("<<Bridge>> (%d) %s", objectID, className), methodName, "params:" + paramCount, -1));
             HummerException.nativeException(jsContext, e);
         }
 

@@ -3,6 +3,7 @@ package com.didi.hummer.tools;
 import com.didi.hummer.HummerSDK;
 import com.didi.hummer.core.util.DebugUtil;
 import com.didi.hummer.core.util.HMLog;
+import com.didi.hummer.core.util.InvokeLog;
 
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -47,7 +48,7 @@ public class EventTracer {
                 trace.onEvent(eventName, params);
 
                 if (DebugUtil.isDebuggable(namespace)) {
-                    HMLog.i("HummerEvent", "event: " + eventName + ", params: " + params);
+                    HMLog.i("HummerEvent", InvokeLog.event(eventName, params == null ? 0 : params.size()));
                 }
             }
         });

@@ -74,7 +74,8 @@ public class LottieView extends HMBase<LottieAnimationView> {
      * 2. 远程动画资源，即http(s)链接；
      */
     public void setSrc(String src) {
-        HMLog.d(TAG, "src: " + src);
+        // 不打印 src：它可能是带签名参数的远程地址，debug 包会把日志带进 logcat。
+        HMLog.d(TAG, "setSrc");
         if (TextUtils.isEmpty(src)) {
             return;
         }

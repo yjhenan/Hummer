@@ -16,6 +16,7 @@ import com.didi.hummer.core.exception.ExceptionCallback;
 import com.didi.hummer.core.util.DebugUtil;
 import com.didi.hummer.core.util.ExceptionUtil;
 import com.didi.hummer.core.util.HMLog;
+import com.didi.hummer.core.util.InvokeLog;
 import com.didi.hummer.lifecycle.ILifeCycle;
 import com.didi.hummer.render.component.view.Invoker;
 import com.didi.hummer.render.style.HummerLayout;
@@ -35,9 +36,7 @@ public class NAPIHummerContext extends HummerContext {
         Object[] realParams = Arrays.copyOfRange(params, 3, params.length);
 
         if (DebugUtil.isDebuggable(namespace)) {
-            HMLog.d("HummerNative", String.format(
-                    "[Java invoked][objectID=%d][className=%s][method=%s][params=%s]",
-                    objectID, className, methodName, Arrays.toString(realParams)));
+            HMLog.d("HummerNative", InvokeLog.javaInvoked(objectID, className, methodName, realParams.length));
         }
 
         Invoker invoker = getInvoker(className);
