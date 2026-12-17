@@ -182,4 +182,17 @@ public class JSEngine {
      * 解保护，通常要隔一会儿再调用一次（多轮）才能收完整棵旧树。
      */
     public static native void collectGarbage(long handle);
+
+    /**
+     * 当前线程 runtime 的 QuickJS 堆分项（JS_ComputeMemoryUsage），必须在 JS 线程调用；
+     * 没有 runtime 时返回 null。下标顺序同引擎头文件的 NAPI_MEMORY_*：
+     * 0 malloc_size, 1 malloc_limit, 2 malloc_count, 3 atom_count, 4 atom_size,
+     * 5 str_count, 6 str_size, 7 obj_count, 8 obj_size, 9 prop_count, 10 prop_size,
+     * 11 shape_count, 12 shape_size, 13 js_func_count, 14 js_func_size, 15 c_func_count,
+     * 16 array_count, 17 fast_array_count, 18 fast_array_elements,
+     * 19 binary_object_count, 20 binary_object_size。
+     * <p>
+     * 会遍历整个堆，堆大时要几十毫秒，只用于调试（T60 r39）。
+     */
+    public static native long[] memoryUsage();
 }

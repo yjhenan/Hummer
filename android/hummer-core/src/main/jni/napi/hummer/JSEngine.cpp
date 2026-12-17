@@ -707,3 +707,26 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_collectGarbage(JNIEnv *env, j
     }
     NAPICollectGarbage(target);
 }
+
+extern "C"
+JNIEXPORT jlongArray JNICALL
+Java_com_didi_hummer_core_engine_napi_jni_JSEngine_memoryUsage(JNIEnv *env, jclass clazz) {
+    // 只能在 JS 线程调用（T60 r39 调试用）：返回 NAPI_MEMORY_* 顺序的 QuickJS 堆分项；没有 runtime 时返回 null。
+    if (runtime == nullptr) {
+        return nullptr;
+    }
+    int64_t values[NAPI_MEMORY_USAGE_COUNT] = {0};
+    if (NAPIGetMemoryUsage(runtime, values, NAPI_MEMORY_USAGE_COUNT) != NAPICommonOK) {
+        return nullptr;
+    }
+    jlongArray result = env->NewLongArray(NAPI_MEMORY_USAGE_COUNT);
+    if (result == nullptr) {
+        return nullptr;
+    }
+    jlong buffer[NAPI_MEMORY_USAGE_COUNT];
+    for (int i = 0; i < NAPI_MEMORY_USAGE_COUNT; i++) {
+        buffer[i] = static_cast<jlong>(values[i]);
+    }
+    env->SetLongArrayRegion(result, 0, NAPI_MEMORY_USAGE_COUNT, buffer);
+    return result;
+}
