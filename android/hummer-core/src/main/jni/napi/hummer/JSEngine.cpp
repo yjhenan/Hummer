@@ -602,7 +602,12 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_protect(JNIEnv *env, jclass c
         return;
     }
     auto valueRef = JSUtils::toJsValueRef(js_value);
+    // 可能由 Java 在 Handler 等非 JS 调用栈里调用：自己开临时 handle scope，
+    // 否则 napi_reference_ref 里 clearWeak/setWeak 的句柄会挂到上下文生命期的外层 scope 上。
+    NAPIHandleScope handleScope;
+    napi_open_handle_scope(globalEnv, &handleScope);
     napi_reference_ref(globalEnv, valueRef, nullptr);
+    napi_close_handle_scope(globalEnv, handleScope);
 }
 
 
@@ -614,7 +619,14 @@ Java_com_didi_hummer_core_engine_napi_jni_JSEngine_unprotect(JNIEnv *env, jclass
         return;
     }
     auto valueRef = JSUtils::toJsValueRef(js_value);
+    // T60：定时器到期后由 Java Handler 调用 release/unprotect，不在 JS 调用栈里。
+    // 不自己开临时 handle scope 时，napi_reference_unref 计数归零走到 setWeak 时
+    // napi_get_property/napi_create_external 创建的句柄会挂到上下文外层 scope，
+    // 每个触发过的定时器漏一个 External JS 对象直到页面销毁。这里用完立即关闭。
+    NAPIHandleScope handleScope;
+    napi_open_handle_scope(globalEnv, &handleScope);
     napi_reference_unref(globalEnv, valueRef, nullptr);
+    napi_close_handle_scope(globalEnv, handleScope);
 }
 
 // 以下六个是 T58 新增的中断、内存上限与 GC 接口，用于宿主的看门狗：
